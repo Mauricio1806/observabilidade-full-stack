@@ -1,0 +1,47 @@
+{
+  "title": "Feature Store — Health & Drift",
+  "uid": "sec-feature-store",
+  "schemaVersion": 39,
+  "editable": true,
+  "tags": ["sec", "features"],
+  "refresh": "1m",
+  "time": { "from": "now-7d", "to": "now" },
+  "panels": [
+    {
+      "id": 1, "title": "Features computed by family",
+      "type": "bargauge",
+      "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
+      "targets": [{
+        "expr": "sum(sec_features_computed_total) by (family)",
+        "refId": "A", "legendFormat": "{{family}}"
+      }]
+    },
+    {
+      "id": 2, "title": "Feature null-rate (top 15 worst)",
+      "type": "table",
+      "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8},
+      "targets": [{
+        "expr": "topk(15, sec_feature_null_rate)",
+        "refId": "A",
+        "instant": true,
+        "format": "table"
+      }]
+    },
+    {
+      "id": 3, "title": "Feature drift (PSI vs previous version)",
+      "type": "table",
+      "gridPos": {"x": 0, "y": 8, "w": 24, "h": 8},
+      "targets": [{
+        "expr": "topk(20, sec_feature_drift_psi)",
+        "refId": "A", "instant": true, "format": "table"
+      }],
+      "fieldConfig": { "defaults": {
+        "thresholds": { "mode": "absolute", "steps": [
+          { "value": null, "color": "green" },
+          { "value": 0.10, "color": "yellow" },
+          { "value": 0.25, "color": "red" }
+        ]}
+      }}
+    }
+  ]
+}

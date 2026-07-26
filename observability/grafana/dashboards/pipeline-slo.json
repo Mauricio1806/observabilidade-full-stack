@@ -1,0 +1,62 @@
+{
+  "title": "SEC EDGAR Pipeline SLOs",
+  "uid": "sec-pipeline-slo",
+  "schemaVersion": 39,
+  "editable": true,
+  "tags": ["sec", "pipeline"],
+  "timezone": "",
+  "refresh": "30s",
+  "time": { "from": "now-24h", "to": "now" },
+  "panels": [
+    {
+      "id": 1, "title": "Rows per layer (latest run)",
+      "type": "stat",
+      "gridPos": {"x": 0, "y": 0, "w": 12, "h": 6},
+      "targets": [{ "expr": "sec_layer_rows", "refId": "A" }]
+    },
+    {
+      "id": 2, "title": "DQ score per layer",
+      "type": "gauge",
+      "gridPos": {"x": 12, "y": 0, "w": 12, "h": 6},
+      "targets": [{ "expr": "sec_quality_score", "refId": "A" }],
+      "fieldConfig": { "defaults": {
+        "min": 0, "max": 1,
+        "thresholds": { "mode": "absolute", "steps": [
+          { "value": null, "color": "red" },
+          { "value": 0.9,  "color": "yellow" },
+          { "value": 0.98, "color": "green" }
+        ]}
+      }}
+    },
+    {
+      "id": 3, "title": "EDGAR call latency p95",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 6, "w": 12, "h": 8},
+      "targets": [{
+        "expr": "histogram_quantile(0.95, sum(rate(sec_ingestion_latency_seconds_bucket[5m])) by (endpoint, le))",
+        "refId": "A",
+        "legendFormat": "{{endpoint}}"
+      }]
+    },
+    {
+      "id": 4, "title": "Ingested filings per minute",
+      "type": "timeseries",
+      "gridPos": {"x": 12, "y": 6, "w": 12, "h": 8},
+      "targets": [{
+        "expr": "sum(rate(sec_ingested_filings_total[5m])) by (form_type)",
+        "refId": "A",
+        "legendFormat": "{{form_type}}"
+      }]
+    },
+    {
+      "id": 5, "title": "Failed DQ checks (rate)",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 14, "w": 24, "h": 8},
+      "targets": [{
+        "expr": "sum(rate(sec_quality_checks_total{status=\"fail\"}[5m])) by (check_name, layer)",
+        "refId": "A",
+        "legendFormat": "{{layer}}/{{check_name}}"
+      }]
+    }
+  ]
+}

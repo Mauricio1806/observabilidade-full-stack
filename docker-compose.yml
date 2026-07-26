@@ -1,0 +1,227 @@
+# Observability-Full-Stack — local dev stack
+
+services:
+
+  # -----------------------------------------------------------------
+  # Postgres — Airflow metadata
+  # -----------------------------------------------------------------
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # -----------------------------------------------------------------
+  # Airflow — init + scheduler + webserver
+  # -----------------------------------------------------------------
+  airflow-init:
+    image: apache/airflow:2.10.4-python3.12
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__WEBSERVER__SECRET_KEY: "observabilidade-full-stack-secret-key-2026"
+      AIRFLOW__CORE__FERNET_KEY: "81HqDtbqAywKSOumSha3BhWNOdQ26slT6K0YaZeZyPs="
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./src:/opt/airflow/src
+      - ./data:/opt/airflow/data
+    command: >
+      bash -c "
+        pip install --quiet setuptools pandas==2.2.3 pyarrow==17.0.0 requests==2.32.3 anthropic==0.39.0 prometheus-client==0.21.0 pydantic==2.9.2 opentelemetry-api==1.27.0 opentelemetry-sdk==1.27.0 opentelemetry-exporter-otlp-proto-grpc==1.27.0 &&
+        airflow db migrate &&
+        airflow users create --role Admin --username admin --password admin123 --email admin@local.com --firstname Admin --lastname User || true
+      "
+    restart: "no"
+
+  airflow-scheduler:
+    image: apache/airflow:2.10.4-python3.12
+    depends_on:
+      postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__WEBSERVER__SECRET_KEY: "observabilidade-full-stack-secret-key-2026"
+      AIRFLOW__CORE__FERNET_KEY: "81HqDtbqAywKSOumSha3BhWNOdQ26slT6K0YaZeZyPs="
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      PROMETHEUS_PUSH_URL: http://pushgateway:9091
+      OPENLINEAGE_URL: http://marquez:5000
+      OTEL_SERVICE_NAME: sec-edgar-lakehouse
+      LOG_JSON: "true"
+      ENV: local
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./src:/opt/airflow/src
+      - ./data:/opt/airflow/data
+    command: >
+      bash -c "
+        pip install --quiet setuptools pandas==2.2.3 pyarrow==17.0.0 requests==2.32.3 anthropic==0.39.0 prometheus-client==0.21.0 pydantic==2.9.2 opentelemetry-api==1.27.0 opentelemetry-sdk==1.27.0 opentelemetry-exporter-otlp-proto-grpc==1.27.0 &&
+        airflow scheduler
+      "
+    restart: unless-stopped
+
+  airflow-webserver:
+    image: apache/airflow:2.10.4-python3.12
+    depends_on:
+      postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__WEBSERVER__SECRET_KEY: "observabilidade-full-stack-secret-key-2026"
+      AIRFLOW__CORE__FERNET_KEY: "81HqDtbqAywKSOumSha3BhWNOdQ26slT6K0YaZeZyPs="
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      PROMETHEUS_PUSH_URL: http://pushgateway:9091
+      OPENLINEAGE_URL: http://marquez:5000
+      OTEL_SERVICE_NAME: sec-edgar-lakehouse
+      LOG_JSON: "true"
+      ENV: local
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./src:/opt/airflow/src
+      - ./data:/opt/airflow/data
+    command: >
+      bash -c "
+        pip install --quiet setuptools pandas==2.2.3 pyarrow==17.0.0 requests==2.32.3 anthropic==0.39.0 prometheus-client==0.21.0 pydantic==2.9.2 opentelemetry-api==1.27.0 opentelemetry-sdk==1.27.0 opentelemetry-exporter-otlp-proto-grpc==1.27.0 &&
+        airflow webserver
+      "
+    ports: ["8080:8080"]
+    restart: unless-stopped
+
+  # -----------------------------------------------------------------
+  # Agent API
+  # -----------------------------------------------------------------
+  agent-api:
+    image: python:3.12-slim
+    working_dir: /app
+    depends_on:
+      - otel-collector
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_SERVICE_NAME: sec-edgar-agent
+      PROMETHEUS_PUSH_URL: http://pushgateway:9091
+      LOG_JSON: "true"
+      PYTHONPATH: /app
+    volumes:
+      - ./src:/app/src
+      - ./data:/app/data
+      - ./requirements.txt:/app/requirements.txt
+    command: >
+      bash -c "
+        pip install --quiet setuptools &&
+        pip install --quiet -r requirements.txt &&
+        uvicorn src.agent.server:app --host 0.0.0.0 --port 8000
+      "
+    ports: ["8000:8000"]
+    restart: unless-stopped
+
+  # -----------------------------------------------------------------
+  # Observability stack
+  # -----------------------------------------------------------------
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.111.0
+    command: ["--config=/etc/otel-collector-config.yaml"]
+    volumes:
+      - ./observability/otel-collector-config.yaml:/etc/otel-collector-config.yaml
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+      - "8889:8889"
+
+  prometheus:
+    image: prom/prometheus:v2.55.0
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+    ports: ["9090:9090"]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+
+  pushgateway:
+    image: prom/pushgateway:v1.10.0
+    ports: ["9091:9091"]
+
+  loki:
+    image: grafana/loki:3.2.0
+    ports: ["3100:3100"]
+    command: -config.file=/etc/loki/local-config.yaml
+
+  tempo:
+    image: grafana/tempo:2.6.0
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./observability/tempo-config.yaml:/etc/tempo.yaml
+    ports:
+      - "3200:3200"
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    ports: ["3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards
+      - grafana-data:/var/lib/grafana
+
+  # -----------------------------------------------------------------
+  # Marquez — lineage (opcional, nao bloqueia o resto)
+  # -----------------------------------------------------------------
+  marquez-db:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: marquez
+      POSTGRES_PASSWORD: marquez
+      POSTGRES_DB: marquez
+    volumes:
+      - marquez-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "marquez"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  marquez:
+    image: marquezproject/marquez:0.50.0
+    ports:
+      - "5000:5000"
+      - "3080:3000"
+    volumes:
+      - ./observability/marquez-config.yml:/opt/marquez/config.yml
+    command: ["java", "-jar", "/usr/lib/marquez/marquez.jar", "server", "/opt/marquez/config.yml"]
+    depends_on:
+      marquez-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  marquez-db-data:
+  prometheus-data:
+  grafana-data:

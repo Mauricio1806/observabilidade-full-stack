@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.eggs/
+build/
+dist/
+
+# Tests / coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Data (medallion layers are runtime artefacts)
+data/bronze/*
+data/silver/*
+data/gold/*
+data/features/*
+!data/bronze/.gitkeep
+!data/silver/.gitkeep
+!data/gold/.gitkeep
+!data/features/.gitkeep
+
+# Secrets
+.env
+.env.local
+*.pem
+
+# Terraform
+infra/terraform/.terraform/
+infra/terraform/*.tfstate
+infra/terraform/*.tfstate.*
+infra/terraform/*.tfvars
+infra/terraform/.terraform.lock.hcl
+!infra/terraform/terraform.tfvars.example
+
+# Editors
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Docker
+airflow-logs/
+airflow-plugins/
+
+# Ruff
+.ruff_cache/

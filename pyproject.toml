@@ -1,0 +1,33 @@
+[project]
+name = "observability-full-stack"
+version = "0.1.0"
+description = "SEC EDGAR medallion lakehouse with full-stack observability, feature engineering and a Claude agent."
+readme = "README.md"
+requires-python = ">=3.12"
+authors = [{ name = "Mauricio Behrens" }]
+license = { text = "MIT" }
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["data", "airflow/logs", "infra/terraform/.terraform"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+ignore = [
+    "E501",  # line-too-long handled by formatter
+    "B008",  # FastAPI Depends default arg is legit
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["B011"]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+addopts = "-ra --strict-markers"
+testpaths = ["tests"]
+pythonpath = ["."]
+filterwarnings = [
+    "ignore::DeprecationWarning:google.*",
+    "ignore::DeprecationWarning:opentelemetry.*",
+]

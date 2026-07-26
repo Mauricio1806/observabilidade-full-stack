@@ -1,0 +1,12 @@
+FROM public.ecr.aws/lambda/python:3.12
+
+# System deps
+RUN dnf install -y gcc && dnf clean all
+
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt boto3==1.35.60
+
+COPY src ${LAMBDA_TASK_ROOT}/src
+
+# Lambda entrypoint: module.function
+CMD ["src.aws.lambda_agent_handler.handler"]
