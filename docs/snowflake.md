@@ -27,7 +27,7 @@ S3 (observabilidade-full-stack bucket)
 | Database | `SEC_EDGAR_LAKEHOUSE` | Top-level namespace |
 | Schema | `MEDALLION` | Bronze/Silver/Gold/Features |
 | Warehouse | `COMPUTE_WH` (X-Small) | Auto-suspend 60s |
-| Storage Integration | `S3_OBSERVABILIDADE` | IAM AssumeRole to S3 |
+| Storage Integration | `S3_INTEGRATION` | IAM AssumeRole to S3 |
 | External Stage | `S3_MEDALLION` | S3 path → Snowflake |
 | File Format | `PARQUET_FORMAT` | Parquet reader |
 | View | `FEATURES_LATEST` | All 44 features typed |
@@ -39,7 +39,7 @@ the complete DDL. The setup requires:
 
 1. Creating a Snowflake account on AWS us-east-1 (same region as S3).
 2. Creating an IAM role `snowflake-s3-integration-role` in your AWS account.
-3. Running `DESC INTEGRATION S3_OBSERVABILIDADE` in Snowflake and updating
+3. Running `DESC INTEGRATION S3_INTEGRATION` in Snowflake and updating
    the IAM trust policy with the returned `STORAGE_AWS_IAM_USER_ARN` and
    `STORAGE_AWS_EXTERNAL_ID`.
 
