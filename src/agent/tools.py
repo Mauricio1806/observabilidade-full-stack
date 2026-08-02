@@ -94,7 +94,7 @@ def get_company_features(ticker: str, year: int | None = None) -> dict[str, Any]
         "ticker":   ticker.upper(),
         "sector":   row.get("sector"),
         "period":   str(row["end"].date()),
-        "features": {k: (None if pd.isna(v) else float(v) if isinstance(v,(int,float)) else v)
+        "features": {k: (None if pd.isna(v) else float(v) if isinstance(v, int | float) else v)
                      for k,v in row.items()
                      if k.startswith(("fr_","tf_","cs_","tx_"))},
     }
