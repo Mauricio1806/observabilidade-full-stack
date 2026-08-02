@@ -18,8 +18,11 @@ SILVER_DIR  = DATA_DIR / "silver"
 GOLD_DIR    = DATA_DIR / "gold"
 FEATURE_DIR = DATA_DIR / "features"
 
-for d in (BRONZE_DIR, SILVER_DIR, GOLD_DIR, FEATURE_DIR):
-    d.mkdir(parents=True, exist_ok=True)
+import os as _os
+# On Lambda the filesystem is read-only except /tmp — skip dir creation
+if _os.getenv('AWS_LAMBDA_FUNCTION_NAME') is None:
+    for d in (BRONZE_DIR, SILVER_DIR, GOLD_DIR, FEATURE_DIR):
+        d.mkdir(parents=True, exist_ok=True)
 
 # ---------------------------------------------------------------------------
 # SEC EDGAR API

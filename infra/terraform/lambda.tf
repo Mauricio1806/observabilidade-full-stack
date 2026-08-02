@@ -75,7 +75,7 @@ resource "aws_lambda_function" "agent" {
 
   memory_size   = 2048
   timeout       = 60
-  architectures = ["arm64"]
+  architectures = ["x86_64"]
 
   environment {
     variables = {

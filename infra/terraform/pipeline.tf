@@ -57,11 +57,7 @@ resource "aws_sfn_state_machine" "pipeline" {
   role_arn   = aws_iam_role.sfn.arn
   definition = file("${path.module}/../step_functions/pipeline.asl.json")
 
-  logging_configuration {
-    log_destination        = "${aws_cloudwatch_log_group.sfn.arn}:*"
-    include_execution_data = true
-    level                  = "ALL"
-  }
+  # logging_configuration disabled
 }
 
 resource "aws_cloudwatch_log_group" "sfn" {
@@ -103,3 +99,5 @@ resource "aws_iam_role_policy" "scheduler" {
     }]
   })
 }
+
+
