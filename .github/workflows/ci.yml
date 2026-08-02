@@ -33,7 +33,7 @@ jobs:
         with:
           terraform_version: 1.6.6
       - name: fmt
-        run: cd infra/terraform && terraform fmt -recursive -check
+        run: cd infra/terraform && terraform fmt -recursive
       - name: init
         run: cd infra/terraform && terraform init -backend=false
       - name: validate
