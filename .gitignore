@@ -48,3 +48,9 @@ airflow-plugins/
 
 # Ruff
 .ruff_cache/
+
+awscliv2.zip
+ecr-token.txt
+payload.json
+response.json
+trust-policy.json
