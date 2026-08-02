@@ -1,5 +1,5 @@
 """
-Central configuration for the Observability Full Stack.
+Central configuration for the SEC EDGAR Intelligent Lakehouse.
 Centralized configuration: paths, tickers, rate limits, observability endpoints.
 """
 
@@ -9,31 +9,29 @@ import os
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
-# Paths
+# Paths — Lambda uses /tmp (read-only filesystem except /tmp)
 # ---------------------------------------------------------------------------
-BASE_DIR    = Path(__file__).resolve().parent.parent
-DATA_DIR    = BASE_DIR / "data"
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+DATA_DIR = Path("/tmp/data") if os.getenv("AWS_LAMBDA_FUNCTION_NAME") else BASE_DIR / "data"
+
 BRONZE_DIR  = DATA_DIR / "bronze"
 SILVER_DIR  = DATA_DIR / "silver"
 GOLD_DIR    = DATA_DIR / "gold"
 FEATURE_DIR = DATA_DIR / "features"
 
-import os as _os
-# On Lambda the filesystem is read-only except /tmp — skip dir creation
-if _os.getenv('AWS_LAMBDA_FUNCTION_NAME') is None:
+# Create directories only when running locally
+if not os.getenv("AWS_LAMBDA_FUNCTION_NAME"):
     for d in (BRONZE_DIR, SILVER_DIR, GOLD_DIR, FEATURE_DIR):
         d.mkdir(parents=True, exist_ok=True)
 
 # ---------------------------------------------------------------------------
 # SEC EDGAR API
 # ---------------------------------------------------------------------------
-SEC_USER_AGENT = os.getenv(
-    "SEC_USER_AGENT",
-    "SEC-EDGAR-Intelligent-Lakehouse research@portfolio.com",
-)
+SEC_USER_AGENT        = os.getenv("SEC_USER_AGENT", "SEC-EDGAR-Intelligent-Lakehouse research@portfolio.com")
 SEC_RATE_LIMIT_SECONDS = float(os.getenv("SEC_RATE_LIMIT_SECONDS", "0.12"))
-SEC_MAX_RETRIES        = int(os.getenv("SEC_MAX_RETRIES", "5"))
-SEC_BACKOFF_BASE       = float(os.getenv("SEC_BACKOFF_BASE", "1.5"))
+SEC_MAX_RETRIES       = int(os.getenv("SEC_MAX_RETRIES", "5"))
+SEC_BACKOFF_BASE      = float(os.getenv("SEC_BACKOFF_BASE", "1.5"))
 
 # ---------------------------------------------------------------------------
 # Observability
@@ -48,21 +46,20 @@ ENV                 = os.getenv("ENV", "local")
 # ---------------------------------------------------------------------------
 # Feature store
 # ---------------------------------------------------------------------------
-FEATURE_STORE_FORMAT = os.getenv("FEATURE_STORE_FORMAT", "parquet")
+FEATURE_STORE_FORMAT    = os.getenv("FEATURE_STORE_FORMAT", "parquet")
 FEATURE_STORE_VERSION_KEY = "feature_version"
 
 # ---------------------------------------------------------------------------
 # Agent
 # ---------------------------------------------------------------------------
-ANTHROPIC_API_KEY  = os.getenv("ANTHROPIC_API_KEY", "")
-AGENT_MODEL        = os.getenv("AGENT_MODEL", "claude-sonnet-4-6")
-AGENT_MAX_TOKENS   = int(os.getenv("AGENT_MAX_TOKENS", "4096"))
-AGENT_MAX_STEPS    = int(os.getenv("AGENT_MAX_STEPS", "8"))
-VECTOR_STORE_PATH  = FEATURE_DIR / "vector_store"
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
+AGENT_MODEL       = os.getenv("AGENT_MODEL", "claude-sonnet-4-6")
+AGENT_MAX_TOKENS  = int(os.getenv("AGENT_MAX_TOKENS", "4096"))
+AGENT_MAX_STEPS   = int(os.getenv("AGENT_MAX_STEPS", "8"))
+VECTOR_STORE_PATH = FEATURE_DIR / "vector_store"
 
 # ---------------------------------------------------------------------------
 # Universe: 50 S&P 500 companies
-# Same set as SEC-EDGAR-Lakehouse-Batch for continuity across projects.
 # ---------------------------------------------------------------------------
 SP500_TOP50: dict[str, str] = {
     "AAPL": "0000320193", "MSFT": "0000789019", "AMZN": "0001018724",
@@ -103,7 +100,6 @@ SECTOR_MAP: dict[str, str] = {
     "NFLX":"Communication Services",
 }
 
-# Sanity check on module load
 assert set(SP500_TOP50) == set(SECTOR_MAP), (
     "SECTOR_MAP and SP500_TOP50 must cover the same tickers"
 )
